@@ -1,0 +1,5 @@
+{
+  "name": "NeuroVibe",
+  "description": "A cognitive enhancement prototype using Gemini 3 Pro to generate personalized memory palaces and reading drills.",
+  "requestFramePermissions": []
+}
