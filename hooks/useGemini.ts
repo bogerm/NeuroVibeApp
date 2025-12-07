@@ -5,17 +5,28 @@ import { CognitiveProfile, MemoryPalace, ReadingDrill } from '../types';
 interface UseGeminiReturn {
   isLoading: boolean;
   error: string | null;
-  createProfile: (data: { name: string; learningPref: string; hobbies: string }) => Promise<CognitiveProfile | null>;
+  createProfile: (data: { 
+    name: string; 
+    readingAnswers: string; 
+    selfExplanation: string; 
+    preferences: string 
+  }) => Promise<CognitiveProfile | null>;
   createPalace: (topic: string, profile: CognitiveProfile) => Promise<MemoryPalace | null>;
-  createDrill: (text: string) => Promise<ReadingDrill | null>;
-  createStationImage: (description: string, size: '1K' | '2K' | '4K') => Promise<string | null>;
+  createDrill: (text: string, profile: CognitiveProfile) => Promise<ReadingDrill | null>;
+  createPracticeText: (difficulty: string, interests: string) => Promise<string | null>;
+  createStationImage: (description: string) => Promise<string | null>;
 }
 
 export const useGemini = (): UseGeminiReturn => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const createProfile = async (data: { name: string; learningPref: string; hobbies: string }) => {
+  const createProfile = async (data: { 
+    name: string; 
+    readingAnswers: string; 
+    selfExplanation: string; 
+    preferences: string 
+  }) => {
     setIsLoading(true);
     setError(null);
     try {
@@ -43,11 +54,11 @@ export const useGemini = (): UseGeminiReturn => {
     }
   };
 
-  const createDrill = async (text: string) => {
+  const createDrill = async (text: string, profile: CognitiveProfile) => {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await GeminiService.generateReadingDrill(text);
+      const result = await GeminiService.generateReadingDrill(text, profile);
       return result;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate drill');
@@ -57,12 +68,24 @@ export const useGemini = (): UseGeminiReturn => {
     }
   };
 
-  const createStationImage = async (description: string, size: '1K' | '2K' | '4K') => {
-    // Note: We don't set global isLoading here to allow partial UI updates
-    // The component should handle its own loading state for the specific card
+  const createPracticeText = async (difficulty: string, interests: string) => {
+    setIsLoading(true);
     setError(null);
     try {
-      const result = await GeminiService.generateStationImage(description, size);
+      const result = await GeminiService.generatePracticeText(difficulty, interests);
+      return result;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to generate practice text');
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const createStationImage = async (description: string) => {
+    setError(null);
+    try {
+      const result = await GeminiService.generateStationImage(description);
       return result;
     } catch (err) {
       console.error(err);
@@ -77,6 +100,7 @@ export const useGemini = (): UseGeminiReturn => {
     createProfile,
     createPalace,
     createDrill,
+    createPracticeText,
     createStationImage
   };
 };

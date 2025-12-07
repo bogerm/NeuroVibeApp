@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store';
 import { useGemini } from '../hooks/useGemini';
-import { Layers, MapPin, Loader2, Plus, Wand2, Image as ImageIcon } from 'lucide-react';
+import { Layers, MapPin, Loader2, Plus, Image as ImageIcon, Sparkles, Link as LinkIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const MemoryPalace: React.FC = () => {
@@ -10,9 +10,8 @@ const MemoryPalace: React.FC = () => {
   const [topic, setTopic] = useState('');
   const [activePalaceId, setActivePalaceId] = useState<string | null>(null);
   
-  // Local state for image generation
-  const [generatingStationId, setGeneratingStationId] = useState<number | null>(null);
-  const [selectedSize, setSelectedSize] = useState<'1K' | '2K' | '4K'>('1K');
+  // Track loading state per station
+  const [generatingImages, setGeneratingImages] = useState<Record<string, boolean>>({});
 
   if (!profile) {
     return (
@@ -37,16 +36,19 @@ const MemoryPalace: React.FC = () => {
     }
   };
 
-  const handleGenerateImage = async (stationId: number, imagery: string) => {
+  const handleGenerateImage = async (stationId: number, description: string, location: string) => {
     if (!activePalaceId) return;
-    setGeneratingStationId(stationId);
     
-    const base64Image = await createStationImage(imagery, selectedSize);
+    setGeneratingImages(prev => ({ ...prev, [stationId]: true }));
     
-    if (base64Image) {
-      updateStationImage(activePalaceId, stationId, base64Image);
+    const prompt = `A memory palace station at ${location}. ${description}`;
+    const imageUrl = await createStationImage(prompt);
+    
+    if (imageUrl) {
+      updateStationImage(activePalaceId, stationId, imageUrl);
     }
-    setGeneratingStationId(null);
+    
+    setGeneratingImages(prev => ({ ...prev, [stationId]: false }));
   };
 
   const activePalace = palaces.find(p => p.id === activePalaceId) || palaces[0];
@@ -95,71 +97,74 @@ const MemoryPalace: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {activePalace.stations.map((station, index) => (
-              <div key={index} className="group relative bg-slate-800 border border-slate-700 hover:border-accent-500/50 rounded-xl overflow-hidden transition-all duration-300 hover:shadow-xl hover:shadow-accent-500/10 flex flex-col">
-                <div className="absolute top-0 left-0 bg-slate-900/90 backdrop-blur-sm px-3 py-1 rounded-br-lg text-xs font-mono text-slate-400 border-r border-b border-slate-700 z-10">
-                  Station {index + 1}
+              <div key={index} className="group relative bg-slate-800/40 backdrop-blur-md border border-slate-700/50 hover:border-accent-500 rounded-2xl overflow-hidden transition-all duration-300 hover:shadow-2xl hover:shadow-accent-500/20 flex flex-col hover:-translate-y-1">
+                <div className="absolute top-0 left-0 bg-slate-900/90 backdrop-blur-sm px-4 py-1.5 rounded-br-xl text-xs font-mono text-accent-400 border-r border-b border-slate-700 z-10 font-bold">
+                  #{index + 1}
                 </div>
                 
-                {/* Image Section */}
-                <div className="w-full aspect-video bg-slate-900 border-b border-slate-700 relative overflow-hidden">
-                  {station.imageUrl ? (
-                    <img src={station.imageUrl} alt={station.imagery} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-4">
-                      {generatingStationId === station.id ? (
-                        <div className="flex flex-col items-center text-accent-400">
-                          <Loader2 className="w-8 h-8 animate-spin mb-2" />
-                          <span className="text-xs">Visualizing...</span>
-                        </div>
-                      ) : (
-                        <div className="text-center w-full">
-                          <div className="mb-3">
-                            <ImageIcon className="w-8 h-8 text-slate-700 mx-auto" />
-                          </div>
-                          <div className="flex items-center justify-center gap-2">
-                             <select 
-                                value={selectedSize}
-                                onChange={(e) => setSelectedSize(e.target.value as any)}
-                                className="bg-slate-800 border border-slate-600 text-xs text-slate-300 rounded px-2 py-1 outline-none focus:border-accent-500"
-                              >
-                                <option value="1K">1K</option>
-                                <option value="2K">2K</option>
-                                <option value="4K">4K</option>
-                              </select>
-                              <button 
-                                onClick={() => handleGenerateImage(station.id, station.imagery)}
-                                className="bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs py-1 px-3 rounded flex items-center gap-1 transition-colors"
-                              >
-                                <Wand2 className="w-3 h-3" />
-                                Visualize
-                              </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-6 space-y-4 flex-1">
+                {station.imageUrl ? (
+                  <div className="aspect-square w-full relative overflow-hidden bg-slate-900">
+                    <img 
+                      src={station.imageUrl} 
+                      alt={station.imagery} 
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-transparent to-transparent opacity-60"></div>
+                  </div>
+                ) : (
+                  <div className="aspect-video w-full bg-slate-900/50 flex flex-col items-center justify-center border-b border-slate-700 p-6 text-center">
+                    {generatingImages[station.id] ? (
+                      <div className="flex flex-col items-center gap-3 animate-pulse">
+                        <Loader2 className="w-8 h-8 text-accent-500 animate-spin" />
+                        <span className="text-xs text-slate-400">Visualizing...</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-3">
+                         <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center shadow-inner">
+                            <ImageIcon className="w-6 h-6 text-slate-600" />
+                         </div>
+                         <button
+                          onClick={() => handleGenerateImage(station.id, station.imagery, station.location)}
+                          className="text-xs flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 px-4 py-2 rounded-full transition-colors font-medium group-hover:border-accent-500/30"
+                        >
+                          <Sparkles className="w-3 h-3 text-accent-400" />
+                          Visualize Station
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                <div className="p-6 space-y-4 flex-1 flex flex-col">
                   <div>
-                    <div className="flex items-center gap-2 text-slate-300 mb-1 text-sm font-medium">
-                      <MapPin className="w-4 h-4 text-accent-500" />
+                    <div className="flex items-center gap-2 text-slate-400 mb-1 text-xs uppercase tracking-wider font-semibold">
+                      <MapPin className="w-3.5 h-3.5 text-accent-500" />
                       Location
                     </div>
                     <p className="text-white text-lg font-medium">{station.location}</p>
                   </div>
                   
-                  <div className="h-px bg-slate-700/50" />
+                  <div className="h-px bg-gradient-to-r from-transparent via-slate-700 to-transparent" />
 
-                  <div>
-                    <div className="text-slate-300 mb-1 text-sm font-medium">Visualization</div>
+                  <div className="flex-1">
+                    <div className="text-slate-400 mb-1 text-xs uppercase tracking-wider font-semibold">Visualization</div>
                     <p className="text-indigo-200 italic leading-relaxed text-sm">{station.imagery}</p>
                   </div>
 
-                  <div className="bg-slate-900/50 rounded-lg p-3 border border-slate-700/50 mt-auto">
+                  <div className="bg-slate-900/50 rounded-xl p-4 border border-slate-700/50 mt-auto">
                     <span className="text-xs uppercase tracking-wider text-slate-500 block mb-1">Memorizing</span>
                     <p className="text-sm text-slate-200 font-semibold">{station.association}</p>
                   </div>
+
+                  {station.storyLink && (
+                    <div className="bg-slate-800/50 rounded-xl p-3 border border-slate-700/30 flex gap-3">
+                       <LinkIcon className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
+                       <div>
+                         <span className="text-xs uppercase tracking-wider text-emerald-500/70 block mb-0.5">Link</span>
+                         <p className="text-xs text-slate-400 leading-snug">{station.storyLink}</p>
+                       </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -176,7 +181,7 @@ const MemoryPalace: React.FC = () => {
       {palaces.length > 1 && (
         <div className="pt-8 border-t border-slate-800">
           <h3 className="text-sm font-medium text-slate-400 mb-4 uppercase tracking-wider">Previous Palaces</h3>
-          <div className="flex gap-4 overflow-x-auto pb-4">
+          <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-transparent">
             {palaces.map(p => (
               <button
                 key={p.id}
